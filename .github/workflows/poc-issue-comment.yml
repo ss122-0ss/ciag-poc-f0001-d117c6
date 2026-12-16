@@ -1,0 +1,35 @@
+name: poc-issue-comment-pr-head
+# Substitute verification for build-docker-images.yml (pull_request_target startup_failure):
+# privileged base-repo workflow, checks out refs/pull/<n>/head (attacker-controlled), then
+# reproduces the source->sink data flow: extract-version-action output -> unquoted bash run.
+on:
+  issue_comment:
+    types: [created]
+permissions:
+  contents: read
+jobs:
+  poc:
+    if: github.event.issue.pull_request != null
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout PR head (unprivileged attacker controlled)
+        uses: actions/checkout@v4
+        with:
+          ref: refs/pull/${{ github.event.issue.number }}/head
+          path: source
+          fetch-depth: 1
+
+      - name: Extract docker timestamp
+        id: docker_timestamp
+        uses: f3d-app/extract-version-action@main
+        with:
+          file: ./source/.github/workflows/versions.json
+          special_name: docker_timestamp
+
+      - name: Check docker images exists
+        shell: bash
+        working-directory: ${{ github.workspace }}
+        run: |
+          res=0
+          echo inspecting ghcr.io/poc/f3d-wasm:${{ steps.docker_timestamp.outputs.extract }} || res=$?
+          echo "F3D_DOCKER_IMAGE_AVAILABLE=$res"
