@@ -1,0 +1,35 @@
+name: Build docker images PoC
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, labeled]
+    branches:
+      - main
+
+jobs:
+  build_docker_images:
+    name: Build docker images
+    if: contains(github.event.pull_request.labels.*.name, 'ci:cache')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          repository: ${{ github.event.pull_request.head.repo.full_name }}
+          path: "source"
+          fetch-depth: 1
+
+      - name: Extract docker timestamp
+        id: docker_timestamp
+        uses: f3d-app/extract-version-action@main
+        with:
+          file: ./source/.github/workflows/versions.json
+          special_name: docker_timestamp
+
+      - name: Check docker images exists
+        shell: bash
+        working-directory: ${{ github.workspace }}
+        run: |
+          res=0
+          echo inspecting ghcr.io/poc/f3d-wasm:${{ steps.docker_timestamp.outputs.extract }} || res=$?
+          echo "F3D_DOCKER_IMAGE_AVAILABLE=$res"
